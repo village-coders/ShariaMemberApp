@@ -157,7 +157,7 @@ export default function PwaManager({ appName = 'HFA App' }) {
               flexShrink: 0,
               padding: 4
             }}>
-              <img src="/hfa-logo.png" alt="HFA" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+              <img src="/pwa-192x192.png" alt="HFA" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
             </div>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.2 }}>
