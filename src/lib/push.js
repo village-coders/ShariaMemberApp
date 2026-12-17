@@ -1,5 +1,9 @@
 import { getVapidPublicKey, subscribePush } from '../api/notifications';
 
+const FALLBACK_VAPID_PUBLIC_KEY =
+  import.meta.env.VITE_VAPID_PUBLIC_KEY ||
+  'BGXJMocbw2-MxYDytUmnZ6rErzTsRTJHw5iu6io88-7t1PSJwIglZ722-ipPRaQVR6UZuAzfrhdb_jpKaFVgrvY';
+
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -21,8 +25,13 @@ export async function subscribeToWebPush(appName = 'HFA App') {
     let subscription = await registration.pushManager.getSubscription();
 
     if (!subscription) {
-      const keyRes = await getVapidPublicKey();
-      const publicKey = keyRes?.publicKey;
+      let publicKey = FALLBACK_VAPID_PUBLIC_KEY;
+      try {
+        const keyRes = await getVapidPublicKey();
+        if (keyRes?.publicKey) publicKey = keyRes.publicKey;
+      } catch {
+        // use fallback VAPID public key
+      }
       if (!publicKey) return null;
 
       subscription = await registration.pushManager.subscribe({
@@ -32,7 +41,7 @@ export async function subscribeToWebPush(appName = 'HFA App') {
     }
 
     if (subscription) {
-      await subscribePush(subscription.toJSON ? subscription.toJSON() : subscription, appName);
+      await subscribePush(subscription.toJSON ? subscription.toJSON() : subscription, appName).catch(() => {});
     }
     return subscription;
   } catch (err) {

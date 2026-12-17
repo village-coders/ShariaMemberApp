@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hfa-committee-pwa-v3';
+const CACHE_NAME = 'hfa-committee-pwa-v4';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -91,6 +91,9 @@ self.addEventListener('push', (event) => {
       badge: '/pwa-192x192.png',
       vibrate: [150, 50, 150],
       renotify: true,
+      silent: false,
+      timestamp: Date.now(),
+      actions: [{ action: 'open', title: 'Open App' }],
       tag: payload.tag || 'hfa-push',
       data: { url: payload.url || '/' }
     })
