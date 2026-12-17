@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { Download, RefreshCw, WifiOff, X, Share, Smartphone, MoreVertical, PlusSquare } from 'lucide-react';
+import React, { useState, useEffect, useContext } from 'react';
+import { Download, RefreshCw, WifiOff, X, Share, Smartphone, MoreVertical, PlusSquare, BellRing } from 'lucide-react';
 import { canInstallPWA, promptInstallPWA, applyPWAUpdate } from '../pwa';
+import { NotificationContext } from '../context/NotificationContext';
 
 export function isAppStandalone() {
   if (typeof window === 'undefined') return false;
@@ -10,11 +11,13 @@ export function isAppStandalone() {
   );
 }
 
-export default function PwaManager({ appName = 'HFA App' }) {
+export default function PwaManager({ appName = 'HFA App', showPushPrompt = false }) {
+  const notifCtx = useContext(NotificationContext);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [canInstall, setCanInstall] = useState(canInstallPWA());
   const [isStandalone, setIsStandalone] = useState(isAppStandalone());
   const [dismissed, setDismissed] = useState(() => sessionStorage.getItem('pwa_banner_dismissed') === '1');
+  const [pushDismissed, setPushDismissed] = useState(() => sessionStorage.getItem('pwa_push_dismissed') === '1');
   const [updateReady, setUpdateReady] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
 
@@ -203,6 +206,64 @@ export default function PwaManager({ appName = 'HFA App' }) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center'
+              }}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showPushPrompt && notifCtx?.deviceAlertPermission === 'default' && !pushDismissed && (
+        <div style={{
+          margin: '10px 14px 0',
+          padding: '10px 12px',
+          borderRadius: 12,
+          background: '#eff6ff',
+          border: '1px solid #bfdbfe',
+          color: '#1e3a8a',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0, flex: 1 }}>
+            <BellRing size={18} color="#2563eb" style={{ flexShrink: 0 }} />
+            <div style={{ fontSize: 12, lineHeight: 1.3 }}>
+              <strong>Enable App Notifications</strong> to receive instant alerts even when closed.
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => notifCtx.requestDeviceAlerts()}
+              style={{
+                background: '#2563eb',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 8,
+                padding: '6px 10px',
+                fontSize: 11.5,
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+            >
+              Allow
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPushDismissed(true);
+                sessionStorage.setItem('pwa_push_dismissed', '1');
+              }}
+              aria-label="Dismiss notification prompt"
+              style={{
+                background: 'transparent',
+                color: '#64748b',
+                border: 'none',
+                padding: 4,
+                cursor: 'pointer',
+                display: 'flex'
               }}
             >
               <X size={14} />

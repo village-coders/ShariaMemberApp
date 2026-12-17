@@ -11,7 +11,7 @@ export default function DashboardLayout() {
   return (
     <>
       <AppHeader title="Committee Member App" />
-      <PwaManager appName="HFA Committee" />
+      <PwaManager appName="HFA Committee" showPushPrompt />
       <div className="app-content">
         <Outlet />
       </div>

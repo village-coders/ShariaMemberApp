@@ -7,3 +7,18 @@ export const markNotificationRead = (id) =>
 
 export const markAllNotificationsRead = () =>
   apiClient('/notifications/read-all', { method: 'PUT' });
+
+export const getVapidPublicKey = () =>
+  apiClient('/notifications/vapid-public-key');
+
+export const subscribePush = (subscription, app_name) =>
+  apiClient('/notifications/subscribe', {
+    method: 'POST',
+    body: JSON.stringify({ subscription, app_name })
+  });
+
+export const unsubscribePush = (endpoint) =>
+  apiClient('/notifications/unsubscribe', {
+    method: 'POST',
+    body: JSON.stringify({ endpoint })
+  });

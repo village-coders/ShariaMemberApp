@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hfa-committee-pwa-v2';
+const CACHE_NAME = 'hfa-committee-pwa-v3';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -67,6 +67,32 @@ self.addEventListener('fetch', (event) => {
         .catch(() => cached);
 
       return cached || fetchPromise;
+    })
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let payload = { title: 'HFA Committee App', body: 'You have a new update.', url: '/' };
+  try {
+    if (event.data) {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    }
+  } catch {
+    if (event.data) {
+      payload.body = event.data.text();
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-192x192.png',
+      vibrate: [150, 50, 150],
+      renotify: true,
+      tag: payload.tag || 'hfa-push',
+      data: { url: payload.url || '/' }
     })
   );
 });
