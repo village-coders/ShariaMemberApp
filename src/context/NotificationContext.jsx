@@ -145,10 +145,12 @@ export function NotificationProvider({ children }) {
 
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('hfa-socket-notification', onFocus);
     return () => {
       clearInterval(interval);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('hfa-socket-notification', onFocus);
     };
   }, [user, fetchAll]);
 

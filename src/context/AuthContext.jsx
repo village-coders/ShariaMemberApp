@@ -1,5 +1,7 @@
 import React, { createContext, useState, useEffect, useCallback } from 'react';
 import { getMySignature, isUserSignatureMatch } from '../api/signatures';
+import { logoutApi } from '../api/auth';
+import { getSocket, disconnectSocket } from '../lib/socket';
 
 export const AuthContext = createContext();
 
@@ -76,17 +78,20 @@ export const AuthProvider = ({ children }) => {
     }
   }, [user]);
 
-  // Check for signature whenever user/token changes
+  // Check for signature & connect socket whenever user/token changes
   useEffect(() => {
     if (user && token) {
+      getSocket(token);
       refreshSignature(user);
     } else {
+      disconnectSocket();
       setMySignatureState(null);
     }
   }, [user, token, refreshSignature]);
 
   useEffect(() => {
     const handleAuthError = () => {
+      disconnectSocket();
       setUser(null);
       setToken(null);
       setMySignatureState(null);
@@ -101,10 +106,13 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('token', tokenData);
     setUser(userData);
     setToken(tokenData);
+    getSocket(tokenData);
     refreshSignature(userData);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await logoutApi();
+    disconnectSocket();
     localStorage.removeItem('user');
     localStorage.removeItem('token');
     localStorage.removeItem('my_signature');
