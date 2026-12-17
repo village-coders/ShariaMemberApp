@@ -1,9 +1,10 @@
 import React, { useContext, useState } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { NotificationContext } from '../context/NotificationContext';
-import { LogOut, Bell } from 'lucide-react';
+import { LogOut, Bell, Download } from 'lucide-react';
 import hfaLogo from '../assets/hfa-logo.png';
 import NotificationCenter from './NotificationCenter';
+import { isAppStandalone } from './PwaManager';
 
 export default function AppHeader({ title }) {
   const { user, logout } = useContext(AuthContext);
@@ -38,6 +39,26 @@ export default function AppHeader({ title }) {
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+          {!isAppStandalone() && (
+            <button
+              onClick={() => window.dispatchEvent(new CustomEvent('pwa-open-install-modal'))}
+              style={{
+                background: 'rgba(255,255,255,0.15)',
+                border: 'none',
+                color: 'white',
+                cursor: 'pointer',
+                borderRadius: '8px',
+                padding: '7px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              title="Download App"
+              aria-label="Download App"
+            >
+              <Download size={18} />
+            </button>
+          )}
           <button
             onClick={() => setNotifOpen(true)}
             style={{

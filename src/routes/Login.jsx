@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { login } from '../api/auth';
 import ReCaptcha from '../components/ReCaptcha';
+import PwaManager from '../components/PwaManager';
 import hfaLogo from '../assets/hfa-logo.png';
 
 export default function Login() {
@@ -52,7 +53,10 @@ export default function Login() {
   };
 
   return (
-    <div className="login-page">
+    <div className="login-page" style={{ flexDirection: 'column', gap: 14 }}>
+      <div style={{ width: '100%', maxWidth: 420 }}>
+        <PwaManager appName="HFA Committee" />
+      </div>
       <div className="login-card">
         <div className="login-logo">
           <img src={hfaLogo} alt="HFA Logo" />
