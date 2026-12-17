@@ -1,6 +1,7 @@
 import React, { useContext } from 'react';
 import { Outlet, NavLink } from 'react-router-dom';
 import AppHeader from '../components/AppHeader';
+import PwaManager from '../components/PwaManager';
 import { FileClock, FolderOpen, PenLine } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 
@@ -10,6 +11,7 @@ export default function DashboardLayout() {
   return (
     <>
       <AppHeader title="Committee Member App" />
+      <PwaManager appName="HFA Committee" />
       <div className="app-content">
         <Outlet />
       </div>
