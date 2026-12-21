@@ -18,7 +18,7 @@ export default function Login() {
 
   const handleRecaptchaChange = useCallback((token) => {
     setRecaptchaToken(token || '');
-    setError((prev) => (prev && prev.includes('reCAPTCHA') ? '' : prev));
+    setError((prev) => (prev && prev.includes('verification') ? '' : prev));
   }, []);
 
   const handleRecaptchaExpired = useCallback(() => {
@@ -28,7 +28,7 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!recaptchaToken) {
-      setError('Please complete the reCAPTCHA verification.');
+      setError('Please complete the security verification.');
       return;
     }
     setLoading(true);
