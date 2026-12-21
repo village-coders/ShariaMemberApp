@@ -1,10 +1,20 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { AuthContext } from './AuthContext';
-import { getNotifications, markNotificationRead, markAllNotificationsRead } from '../api/notifications';
+import { getNotifications, markNotificationRead } from '../api/notifications';
 import { getLogsheets, isExtensionLogsheet } from '../api/logsheets';
 import { subscribeToWebPush } from '../lib/push';
 
 export const NotificationContext = createContext(null);
+
+const LOGSHEET_NOTIFICATION_RE = /\b(logsheet|logsheets|extension logsheet|signatory|signatories|committee signature|awaiting signature)\b/i;
+
+function isLogsheetNotification(n) {
+  if (!n) return false;
+  const link = String(n.link || '').toLowerCase();
+  if (link.startsWith('/tickets') || link.startsWith('/ticket')) return false;
+  const text = `${n.title || ''} ${n.message || ''} ${n.link || ''}`;
+  return LOGSHEET_NOTIFICATION_RE.test(text);
+}
 
 function showDeviceNotification(title, body, url = '/') {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
@@ -50,10 +60,9 @@ export function NotificationProvider({ children }) {
         getLogsheets({ status: 'Waiting for Signature,waiting for signature,Waiting For Signature,waiting_for_signature,Waiting_For_Signature' }).catch(() => ({ data: [] }))
       ]);
 
-      const notifList = Array.isArray(notifRes?.data) ? notifRes.data : [];
-      const serverUnread = typeof notifRes?.unreadCount === 'number'
-        ? notifRes.unreadCount
-        : notifList.filter(n => !n.is_read).length;
+      const rawNotifList = Array.isArray(notifRes?.data) ? notifRes.data : [];
+      const notifList = rawNotifList.filter(isLogsheetNotification);
+      const serverUnread = notifList.filter(n => !n.is_read).length;
 
       const allLs = Array.isArray(lsRes?.data) ? lsRes.data : (Array.isArray(lsRes) ? lsRes : []);
       const pendingLs = allLs.filter(l => {
@@ -176,10 +185,13 @@ export function NotificationProvider({ children }) {
   };
 
   const markAllAsRead = async () => {
+    const unreadIds = notifications.filter(n => !n.is_read && n._id).map(n => n._id);
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
     setUnreadCount(0);
     try {
-      await markAllNotificationsRead();
+      if (unreadIds.length > 0) {
+        await Promise.allSettled(unreadIds.map(id => markNotificationRead(id)));
+      }
     } catch {
       // ignore
     }
