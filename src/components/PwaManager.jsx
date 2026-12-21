@@ -1,7 +1,18 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { Download, RefreshCw, WifiOff, X, Share, Smartphone, MoreVertical, PlusSquare, BellRing } from 'lucide-react';
+import { Download, RefreshCw, WifiOff, X, Share, MoreVertical, PlusSquare, BellRing } from 'lucide-react';
 import { canInstallPWA, promptInstallPWA, applyPWAUpdate } from '../pwa';
 import { NotificationContext } from '../context/NotificationContext';
+
+const INSTALL_DISMISS_KEY = 'pwa_install_dismissed_until';
+const INSTALL_COOLDOWN_MS = 60 * 60 * 1000; // 1 hour
+
+function getDismissedUntil() {
+  try {
+    return Number(localStorage.getItem(INSTALL_DISMISS_KEY) || 0) || 0;
+  } catch {
+    return 0;
+  }
+}
 
 export function isAppStandalone() {
   if (typeof window === 'undefined') return false;
@@ -16,10 +27,9 @@ export default function PwaManager({ appName = 'HFA App', showPushPrompt = false
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [canInstall, setCanInstall] = useState(canInstallPWA());
   const [isStandalone, setIsStandalone] = useState(isAppStandalone());
-  const [dismissed, setDismissed] = useState(() => sessionStorage.getItem('pwa_banner_dismissed') === '1');
   const [pushDismissed, setPushDismissed] = useState(() => sessionStorage.getItem('pwa_push_dismissed') === '1');
   const [updateReady, setUpdateReady] = useState(false);
-  const [showGuide, setShowGuide] = useState(false);
+  const [showInstallModal, setShowInstallModal] = useState(false);
 
   const isIos = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
   const isAndroid = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
@@ -31,19 +41,25 @@ export default function PwaManager({ appName = 'HFA App', showPushPrompt = false
     const onInstalled = () => {
       setCanInstall(false);
       setIsStandalone(true);
-      setShowGuide(false);
+      setShowInstallModal(false);
+      try {
+        localStorage.removeItem(INSTALL_DISMISS_KEY);
+      } catch {
+        // ignore
+      }
     };
     const onUpdateReady = () => setUpdateReady(true);
-    const onOpenGuide = async () => {
+    const onOpenModal = async () => {
       if (canInstallPWA()) {
         const accepted = await promptInstallPWA();
         if (accepted) {
           setCanInstall(false);
           setIsStandalone(true);
+          setShowInstallModal(false);
           return;
         }
       }
-      setShowGuide(true);
+      setShowInstallModal(true);
     };
 
     window.addEventListener('online', onOnline);
@@ -51,7 +67,7 @@ export default function PwaManager({ appName = 'HFA App', showPushPrompt = false
     window.addEventListener('pwa-install-available', onInstallReady);
     window.addEventListener('pwa-installed', onInstalled);
     window.addEventListener('pwa-update-available', onUpdateReady);
-    window.addEventListener('pwa-open-install-modal', onOpenGuide);
+    window.addEventListener('pwa-open-install-modal', onOpenModal);
 
     return () => {
       window.removeEventListener('online', onOnline);
@@ -59,25 +75,52 @@ export default function PwaManager({ appName = 'HFA App', showPushPrompt = false
       window.removeEventListener('pwa-install-available', onInstallReady);
       window.removeEventListener('pwa-installed', onInstalled);
       window.removeEventListener('pwa-update-available', onUpdateReady);
-      window.removeEventListener('pwa-open-install-modal', onOpenGuide);
+      window.removeEventListener('pwa-open-install-modal', onOpenModal);
     };
   }, []);
 
+  useEffect(() => {
+    if (isStandalone) {
+      setShowInstallModal(false);
+      return;
+    }
+
+    const remaining = getDismissedUntil() - Date.now();
+    const delay = remaining > 0 ? remaining : 1200;
+    const timer = setTimeout(() => {
+      if (!isAppStandalone()) {
+        setShowInstallModal(true);
+      }
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, [isStandalone, showInstallModal]);
+
   const handleInstallClick = async () => {
-    if (canInstall) {
+    if (canInstallPWA()) {
       const accepted = await promptInstallPWA();
       if (accepted) {
         setCanInstall(false);
         setIsStandalone(true);
+        setShowInstallModal(false);
+        try {
+          localStorage.removeItem(INSTALL_DISMISS_KEY);
+        } catch {
+          // ignore
+        }
         return;
       }
     }
-    setShowGuide(true);
+    setShowInstallModal(true);
   };
 
-  const handleDismiss = () => {
-    setDismissed(true);
-    sessionStorage.setItem('pwa_banner_dismissed', '1');
+  const handleDismissInstall = () => {
+    try {
+      localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now() + INSTALL_COOLDOWN_MS));
+    } catch {
+      // ignore
+    }
+    setShowInstallModal(false);
   };
 
   return (
@@ -132,85 +175,6 @@ export default function PwaManager({ appName = 'HFA App', showPushPrompt = false
           >
             <RefreshCw size={12} /> Update
           </button>
-        </div>
-      )}
-
-      {!isStandalone && !dismissed && (
-        <div style={{
-          margin: '10px 14px 0',
-          padding: '11px 12px',
-          borderRadius: 12,
-          background: 'linear-gradient(135deg, #1B5E20 0%, #2E7D32 100%)',
-          color: '#fff',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-          boxShadow: '0 4px 14px rgba(27,94,32,0.22)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
-            <div style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              background: '#fff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              padding: 4
-            }}>
-              <img src="/pwa-192x192.png" alt="HFA" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.2 }}>
-                Download {appName}
-              </div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.88)', marginTop: 2, lineHeight: 1.3 }}>
-                Install on your device for instant access &amp; alerts
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-            <button
-              type="button"
-              onClick={handleInstallClick}
-              style={{
-                background: '#fff',
-                color: '#1B5E20',
-                border: 'none',
-                borderRadius: 8,
-                padding: '7px 11px',
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5
-              }}
-            >
-              <Download size={13} /> Download
-            </button>
-            <button
-              type="button"
-              onClick={handleDismiss}
-              aria-label="Dismiss download prompt"
-              style={{
-                background: 'rgba(255,255,255,0.16)',
-                color: '#fff',
-                border: 'none',
-                borderRadius: 8,
-                padding: 5,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <X size={14} />
-            </button>
-          </div>
         </div>
       )}
 
@@ -272,15 +236,15 @@ export default function PwaManager({ appName = 'HFA App', showPushPrompt = false
         </div>
       )}
 
-      {/* Install Guide Modal when native prompt isn't directly available */}
-      {showGuide && (
+      {/* Install App Modal Popup */}
+      {!isStandalone && showInstallModal && (
         <div
-          onClick={() => setShowGuide(false)}
+          onClick={handleDismissInstall}
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(15, 23, 42, 0.55)',
-            backdropFilter: 'blur(3px)',
+            background: 'rgba(15, 23, 42, 0.58)',
+            backdropFilter: 'blur(4px)',
             zIndex: 9995,
             display: 'flex',
             alignItems: 'center',
@@ -290,46 +254,57 @@ export default function PwaManager({ appName = 'HFA App', showPushPrompt = false
         >
           <div
             onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pwa-install-modal-title"
             style={{
               width: '100%',
               maxWidth: 400,
               background: '#fff',
-              borderRadius: 18,
-              padding: '20px 18px',
-              boxShadow: '0 20px 50px rgba(0,0,0,0.25)'
+              borderRadius: 20,
+              padding: '22px 20px 18px',
+              boxShadow: '0 24px 54px rgba(0,0,0,0.26)',
+              border: '1px solid rgba(15, 23, 42, 0.08)'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 10,
-                  background: 'var(--primary-subtle)',
+                  width: 44,
+                  height: 44,
+                  borderRadius: 12,
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'center'
+                  justifyContent: 'center',
+                  padding: 5,
+                  flexShrink: 0
                 }}>
-                  <Smartphone size={20} color="var(--primary)" />
+                  <img src="/pwa-192x192.png" alt={appName} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                 </div>
                 <div>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>
+                  <div id="pwa-install-modal-title" style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)', lineHeight: 1.25 }}>
                     Install {appName}
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-                    Use it just like a native mobile app
+                  <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
+                    Install on your device for instant access &amp; alerts
                   </div>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setShowGuide(false)}
+                onClick={handleDismissInstall}
+                aria-label="Close install dialog"
                 style={{
                   background: '#f1f5f9',
                   border: 'none',
-                  borderRadius: 8,
-                  padding: 6,
-                  cursor: 'pointer'
+                  borderRadius: 9,
+                  padding: 7,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
                 }}
               >
                 <X size={16} color="var(--text-2)" />
@@ -341,9 +316,9 @@ export default function PwaManager({ appName = 'HFA App', showPushPrompt = false
                 type="button"
                 onClick={handleInstallClick}
                 className="btn btn-primary"
-                style={{ marginTop: 8, borderRadius: 12, padding: 13 }}
+                style={{ marginTop: 6, borderRadius: 12, padding: 13, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
               >
-                <Download size={16} /> Install App Now
+                <Download size={16} /> Download &amp; Install
               </button>
             ) : isIos ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13, color: 'var(--text-2)', lineHeight: 1.45 }}>
@@ -383,11 +358,11 @@ export default function PwaManager({ appName = 'HFA App', showPushPrompt = false
 
             <button
               type="button"
-              onClick={() => setShowGuide(false)}
+              onClick={handleDismissInstall}
               className="btn btn-secondary"
-              style={{ marginTop: 14, borderRadius: 10, padding: 10 }}
+              style={{ marginTop: 12, borderRadius: 10, padding: 11, width: '100%' }}
             >
-              Got it
+              Maybe Later
             </button>
           </div>
         </div>
