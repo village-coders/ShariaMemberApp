@@ -1,6 +1,7 @@
 import React, { createContext, useState, useEffect, useCallback } from 'react';
 import { getMySignature, isUserSignatureMatch } from '../api/signatures';
 import { logoutApi } from '../api/auth';
+import { clearApiCache } from '../api/client';
 import { getSocket, disconnectSocket } from '../lib/socket';
 
 export const AuthContext = createContext();
@@ -113,6 +114,7 @@ export const AuthProvider = ({ children }) => {
   const handleLogout = async () => {
     await logoutApi();
     disconnectSocket();
+    clearApiCache();
     localStorage.removeItem('user');
     localStorage.removeItem('token');
     localStorage.removeItem('my_signature');

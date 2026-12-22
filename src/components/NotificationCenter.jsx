@@ -1,4 +1,4 @@
-import React, { useContext, useEffect } from 'react';
+import React, { useContext, useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { NotificationContext } from '../context/NotificationContext';
 import {
@@ -40,9 +40,37 @@ export default function NotificationCenter({ isOpen, onClose }) {
     dismissLiveAlert,
     markAsRead,
     markAllAsRead,
+    notificationCategories = [],
     deviceAlertPermission,
     requestDeviceAlerts
   } = useContext(NotificationContext);
+
+  const [activeCategory, setActiveCategory] = useState('all');
+
+  useEffect(() => {
+    if (!isOpen) setActiveCategory('all');
+  }, [isOpen]);
+
+  const categoryCounts = useMemo(() => {
+    const counts = { all: todoItems.length + notifications.length };
+    for (const item of todoItems) {
+      if (item.category) counts[item.category] = (counts[item.category] || 0) + 1;
+    }
+    for (const n of notifications) {
+      if (n.category) counts[n.category] = (counts[n.category] || 0) + 1;
+    }
+    return counts;
+  }, [todoItems, notifications]);
+
+  const filteredTodos = useMemo(
+    () => (activeCategory === 'all' ? todoItems : todoItems.filter(t => t.category === activeCategory)),
+    [todoItems, activeCategory]
+  );
+
+  const filteredNotifications = useMemo(
+    () => (activeCategory === 'all' ? notifications : notifications.filter(n => n.category === activeCategory)),
+    [notifications, activeCategory]
+  );
 
   useEffect(() => {
     if (!liveAlert) return;
@@ -233,6 +261,60 @@ export default function NotificationCenter({ isOpen, onClose }) {
               </div>
             </div>
 
+            {/* Category Tabs */}
+            {notificationCategories.length > 0 && (
+              <div style={{
+                background: 'var(--surface)',
+                padding: '10px 16px',
+                borderBottom: '1px solid var(--border)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                overflowX: 'auto',
+                WebkitOverflowScrolling: 'touch',
+                flexShrink: 0
+              }}>
+                {notificationCategories.map((cat) => {
+                  const isActive = activeCategory === cat.key;
+                  const count = categoryCounts[cat.key] || 0;
+                  return (
+                    <button
+                      key={cat.key}
+                      type="button"
+                      onClick={() => setActiveCategory(cat.key)}
+                      style={{
+                        border: 'none',
+                        borderRadius: 99,
+                        padding: '6px 12px',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        background: isActive ? 'var(--primary)' : '#f1f5f9',
+                        color: isActive ? '#ffffff' : 'var(--text-2)',
+                        transition: 'all 0.15s ease'
+                      }}
+                    >
+                      <span>{cat.label}</span>
+                      <span style={{
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        padding: '1px 6px',
+                        borderRadius: 99,
+                        background: isActive ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.08)',
+                        color: isActive ? '#ffffff' : 'var(--text-2)'
+                      }}>
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Body */}
             <div style={{
               flex: 1,
@@ -290,16 +372,16 @@ export default function NotificationCenter({ isOpen, onClose }) {
                   alignItems: 'center',
                   gap: 5
                 }}>
-                  <Sparkles size={13} color="var(--primary)" /> Action Required ({todoItems.length})
+                  <Sparkles size={13} color="var(--primary)" /> Action Required ({filteredTodos.length})
                 </div>
 
-                {todoItems.length === 0 ? (
+                {filteredTodos.length === 0 ? (
                   <div className="card" style={{ padding: '14px 16px', textAlign: 'center', color: 'var(--text-3)', fontSize: 13 }}>
-                    All caught up! No pending actions right now.
+                    All caught up! No pending actions{activeCategory !== 'all' ? ' in this category' : ' right now'}.
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {todoItems.map(item => (
+                    {filteredTodos.map(item => (
                       <div
                         key={item.id}
                         onClick={() => handleTodoClick(item)}
@@ -328,8 +410,22 @@ export default function NotificationCenter({ isOpen, onClose }) {
                           <TypeIcon type={item.type} />
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)', lineHeight: 1.3 }}>
-                            {item.title}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)', lineHeight: 1.3 }}>
+                              {item.title}
+                            </div>
+                            {item.categoryLabel && (
+                              <span style={{
+                                fontSize: 10,
+                                fontWeight: 700,
+                                padding: '2px 6px',
+                                borderRadius: 99,
+                                background: 'var(--primary-subtle)',
+                                color: 'var(--primary)'
+                              }}>
+                                {item.categoryLabel}
+                              </span>
+                            )}
                           </div>
                           <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2, lineHeight: 1.35 }}>
                             {item.message}
@@ -355,16 +451,16 @@ export default function NotificationCenter({ isOpen, onClose }) {
                   alignItems: 'center',
                   gap: 5
                 }}>
-                  <Clock size={13} /> Recent Alerts ({notifications.length})
+                  <Clock size={13} /> Recent Alerts ({filteredNotifications.length})
                 </div>
 
-                {notifications.length === 0 ? (
+                {filteredNotifications.length === 0 ? (
                   <div className="card" style={{ padding: '14px 16px', textAlign: 'center', color: 'var(--text-3)', fontSize: 13 }}>
-                    No recent notification history.
+                    No recent notification history{activeCategory !== 'all' ? ' in this category' : ''}.
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {notifications.map(n => (
+                    {filteredNotifications.map(n => (
                       <div
                         key={n._id}
                         onClick={() => handleNotificationClick(n)}
@@ -405,8 +501,22 @@ export default function NotificationCenter({ isOpen, onClose }) {
                           <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2, lineHeight: 1.4 }}>
                             {n.message}
                           </div>
-                          <div style={{ fontSize: 10.5, color: 'var(--text-3)', marginTop: 4 }}>
-                            {timeAgo(n.created_at || n.createdAt)}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
+                              {timeAgo(n.created_at || n.createdAt)}
+                            </span>
+                            {n.categoryLabel && (
+                              <span style={{
+                                fontSize: 10,
+                                fontWeight: 600,
+                                padding: '1px 6px',
+                                borderRadius: 99,
+                                background: '#f1f5f9',
+                                color: 'var(--text-2)'
+                              }}>
+                                {n.categoryLabel}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>

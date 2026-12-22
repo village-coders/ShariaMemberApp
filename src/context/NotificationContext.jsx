@@ -8,6 +8,24 @@ export const NotificationContext = createContext(null);
 
 const LOGSHEET_NOTIFICATION_RE = /\b(logsheet|logsheets|extension logsheet|signatory|signatories|committee signature|awaiting signature)\b/i;
 
+export const NOTIFICATION_CATEGORIES = [
+  { key: 'all', label: 'All' },
+  { key: 'signature', label: 'Awaiting Signature' },
+  { key: 'extension', label: 'Extension Logsheets' },
+  { key: 'updates', label: 'Updates' }
+];
+
+function classifyLogsheetNotification(n) {
+  const text = `${n?.title || ''} ${n?.message || ''}`.toLowerCase();
+  if (/\bextension\b/.test(text)) {
+    return { category: 'extension', categoryLabel: 'Extension Logsheets' };
+  }
+  if (/\b(awaiting signature|signatory|committee signature|logsheet)\b/.test(text)) {
+    return { category: 'signature', categoryLabel: 'Awaiting Signature' };
+  }
+  return { category: 'updates', categoryLabel: 'Updates' };
+}
+
 function isLogsheetNotification(n) {
   if (!n) return false;
   const link = String(n.link || '').toLowerCase();
@@ -61,7 +79,9 @@ export function NotificationProvider({ children }) {
       ]);
 
       const rawNotifList = Array.isArray(notifRes?.data) ? notifRes.data : [];
-      const notifList = rawNotifList.filter(isLogsheetNotification);
+      const notifList = rawNotifList
+        .filter(isLogsheetNotification)
+        .map(n => ({ ...n, ...classifyLogsheetNotification(n) }));
       const serverUnread = notifList.filter(n => !n.is_read).length;
 
       const allLs = Array.isArray(lsRes?.data) ? lsRes.data : (Array.isArray(lsRes) ? lsRes : []);
@@ -86,7 +106,9 @@ export function NotificationProvider({ children }) {
           route: `/logsheet/${l._id || l.id}`,
           routeState: { logsheet: l },
           created_at: l.created_at || l.createdAt,
-          type: isExt ? 'warning' : 'info'
+          type: isExt ? 'warning' : 'info',
+          category: isExt ? 'extension' : 'signature',
+          categoryLabel: isExt ? 'Extension Logsheets' : 'Awaiting Signature'
         };
       });
 
@@ -218,6 +240,7 @@ export function NotificationProvider({ children }) {
         todoItems,
         todoCount: todoItems.length,
         totalBadgeCount: unreadCount + todoItems.length,
+        notificationCategories: NOTIFICATION_CATEGORIES,
         loading,
         liveAlert,
         dismissLiveAlert,

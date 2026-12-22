@@ -1,5 +1,5 @@
 import React, { useState, useContext, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { login } from '../api/auth';
 import ReCaptcha from '../components/ReCaptcha';
@@ -13,8 +13,12 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const recaptchaRef = useRef(null);
-  const { login: setAuth } = useContext(AuthContext);
+  const { user, token, login: setAuth } = useContext(AuthContext);
   const navigate = useNavigate();
+
+  if (user && token) {
+    return <Navigate to="/" replace />;
+  }
 
   const handleRecaptchaChange = useCallback((token) => {
     setRecaptchaToken(token || '');
