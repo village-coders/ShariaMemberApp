@@ -1,4 +1,4 @@
-import { getVapidPublicKey, subscribePush } from '../api/notifications';
+import { getVapidPublicKey, subscribePush, unsubscribePush } from '../api/notifications';
 
 const FALLBACK_VAPID_PUBLIC_KEY =
   import.meta.env.VITE_VAPID_PUBLIC_KEY ||
@@ -17,6 +17,7 @@ function urlBase64ToUint8Array(base64String) {
 
 export async function subscribeToWebPush(appName = 'HFA App') {
   if (typeof window === 'undefined') return null;
+  if (!localStorage.getItem('token')) return null;
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return null;
 
@@ -47,5 +48,22 @@ export async function subscribeToWebPush(appName = 'HFA App') {
   } catch (err) {
     console.warn('[WebPush] Subscription skipped:', err?.message || err);
     return null;
+  }
+}
+
+export async function unsubscribeFromWebPush() {
+  if (typeof window === 'undefined') return;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    if (subscription) {
+      if (localStorage.getItem('token')) {
+        await unsubscribePush(subscription.endpoint).catch(() => {});
+      }
+      await subscription.unsubscribe().catch(() => {});
+    }
+  } catch {
+    // ignore
   }
 }
